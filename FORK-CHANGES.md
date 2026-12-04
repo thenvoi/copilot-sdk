@@ -64,9 +64,10 @@ or later.
 
 ## 4. Copilot CLI protocol v4 compatibility
 
-The handshake accepts protocol v3 and v4. Stock v4 CLIs support the legacy
-session requests and callbacks used by this SDK, so both versions use the same
-session path. The SDK rejects versions outside this range.
+The handshake accepts protocol v3 and v4. The session options follow the
+negotiated version on create and resume. V4 groups tools, permissions, events,
+and other session options as in upstream SDK 2.0.1. Both versions use the same
+tool and permission callbacks. The SDK rejects versions outside this range.
 ## Dropped since the v1.0.6-preview.1 fork
 
 - Spawned `userInput.request` dispatch: upstream now dispatches every inbound

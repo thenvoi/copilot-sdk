@@ -1216,6 +1216,82 @@ async fn cloud_create_session_registers_mcp_auth_interest_after_create_only_with
 }
 
 #[tokio::test]
+async fn create_and_resume_use_negotiated_session_options() {
+    use github_copilot_sdk::types::ResumeSessionConfig;
+
+    timeout(TIMEOUT, async {
+        for version in [3, 4] {
+            let (client, mut read, mut write) = make_client();
+            let handshake = client.verify_protocol_version();
+            let server = async {
+                let request = read_framed(&mut read).await;
+                assert_eq!(request["method"], "connect");
+                write_framed(
+                    &mut write,
+                    &serde_json::to_vec(&serde_json::json!({
+                        "jsonrpc": "2.0", "id": request["id"],
+                        "result": {"ok": true, "protocolVersion": version, "version": "test"}
+                    }))
+                    .unwrap(),
+                )
+                .await;
+            };
+            tokio::join!(handshake, server).0.unwrap();
+
+            for method in ["session.create", "session.resume"] {
+                let tool = Tool::new("band_tool").with_description("Band tool");
+                let request = async {
+                    if method == "session.create" {
+                        client
+                            .create_session(
+                                SessionConfig::default()
+                                    .with_tools([tool])
+                                    .with_streaming(true)
+                                    .with_permission_handler(Arc::new(ApproveAllHandler)),
+                            )
+                            .await
+                    } else {
+                        client
+                            .resume_session(
+                                ResumeSessionConfig::new(SessionId::from("resume"))
+                                    .with_tools([tool])
+                                    .with_streaming(true)
+                                    .with_continue_pending_work(false)
+                                    .with_permission_handler(Arc::new(ApproveAllHandler)),
+                            )
+                            .await
+                    }
+                };
+                let server = async {
+                    let req = read_framed(&mut read).await;
+                    assert_eq!(req["method"], method);
+                    let params = &req["params"];
+                    if version == 3 {
+                        assert_eq!(params["tools"][0]["name"], "band_tool");
+                        assert_eq!(params["streaming"], true);
+                        assert_eq!(params["requestPermission"], true);
+                        assert!(params.get("permissions").is_none());
+                    } else {
+                        assert_eq!(params["tools"]["definitions"][0]["name"], "band_tool");
+                        assert_eq!(params["events"]["streaming"], true);
+                        assert_eq!(params["permissions"]["request"], true);
+                        assert!(params.get("requestPermission").is_none());
+                        assert!(params.get("streaming").is_none());
+                    }
+                    server_respond_create(&mut write, &req, requested_session_id(&req)).await;
+                    if method == "session.resume" {
+                        assert_eq!(params["continuePendingWork"], false);
+                        respond_to_reload(&mut read, &mut write).await;
+                    }
+                };
+                tokio::join!(request, server).0.unwrap();
+            }
+        }
+    })
+    .await
+    .unwrap();
+}
+#[tokio::test]
 async fn resume_session_registers_mcp_auth_interest_only_with_handler() {
     use github_copilot_sdk::types::ResumeSessionConfig;
 

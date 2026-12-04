@@ -167,7 +167,7 @@ pub use subscription::{EventSubscription, LifecycleSubscription};
 
 /// Minimum protocol version this SDK can communicate with.
 const MIN_PROTOCOL_VERSION: u32 = 3;
-// Protocol v4 CLIs retain the legacy session RPCs used by this SDK.
+// V4 uses grouped session options. See wire::session_params.
 const MAX_PROTOCOL_VERSION: u32 = 4;
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 

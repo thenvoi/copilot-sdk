@@ -1834,7 +1834,7 @@ impl Client {
             ));
         }
 
-        let mut params = serde_json::to_value(&wire)?;
+        let mut params = crate::wire::session_params(&wire, self.protocol_version())?;
         let trace_ctx = self.resolve_trace_context().await;
         inject_trace_context(&mut params, &trace_ctx);
 
@@ -2180,7 +2180,7 @@ impl Client {
             ));
         }
 
-        let mut params = serde_json::to_value(&wire)?;
+        let mut params = crate::wire::session_params(&wire, self.protocol_version())?;
         let trace_ctx = self.resolve_trace_context().await;
         inject_trace_context(&mut params, &trace_ctx);
 

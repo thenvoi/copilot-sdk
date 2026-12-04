@@ -32,6 +32,207 @@ use crate::types::{
     SystemMessageConfig, Tool, ToolSearchConfig,
 };
 
+// V4 groups session options but uses the same tool and permission callbacks.
+// Keep the mapping here so create and resume cannot choose different shapes.
+pub(crate) fn session_params(
+    wire: &impl Serialize,
+    version: Option<u32>,
+) -> Result<serde_json::Value, serde_json::Error> {
+    let mut params = serde_json::to_value(wire)?;
+    if version != Some(crate::MAX_PROTOCOL_VERSION) {
+        return Ok(params);
+    }
+
+    let options = params
+        .as_object_mut()
+        .expect("session options serialize as an object");
+    for (group, fields) in V4_OPTIONS {
+        let nested: serde_json::Map<_, _> = fields
+            .iter()
+            .filter_map(|(legacy, native)| {
+                options
+                    .remove(*legacy)
+                    .map(|value| ((*native).to_owned(), value))
+            })
+            .collect();
+        if !nested.is_empty() {
+            options.insert((*group).to_owned(), serde_json::Value::Object(nested));
+        }
+    }
+    for (legacy, native) in [
+        ("configDir", "configDirectory"),
+        ("disableResume", "suppressResumeEvent"),
+    ] {
+        if let Some(value) = options.remove(legacy) {
+            options.insert(native.to_owned(), value);
+        }
+    }
+    options.remove("toolFilterPrecedence");
+    Ok(params)
+}
+
+const V4_OPTIONS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "inference",
+        &[
+            ("reasoningEffort", "reasoningEffort"),
+            ("reasoningSummary", "reasoningSummary"),
+            ("contextTier", "contextTier"),
+            ("providers", "providers"),
+            ("models", "models"),
+            ("enableCitations", "enableCitations"),
+            ("modelCapabilities", "capabilities"),
+        ],
+    ),
+    (
+        "policy",
+        &[
+            ("allowedModels", "allowedModels"),
+            ("managedSettings", "managedSettings"),
+        ],
+    ),
+    (
+        "events",
+        &[
+            ("streaming", "streaming"),
+            (
+                "includeSubAgentStreamingEvents",
+                "includeSubAgentStreamingEvents",
+            ),
+        ],
+    ),
+    (
+        "interaction",
+        &[
+            ("askUserVariant", "askUserVariant"),
+            ("requestUserInput", "requestUserInput"),
+            ("requestExitPlanMode", "requestExitPlanMode"),
+            ("requestAutoModeSwitch", "requestAutoModeSwitch"),
+            ("requestElicitation", "requestElicitation"),
+            ("commands", "commands"),
+        ],
+    ),
+    (
+        "tools",
+        &[
+            ("tools", "definitions"),
+            ("availableTools", "availableTools"),
+            ("excludedTools", "excludedTools"),
+            ("largeOutput", "largeOutput"),
+            ("toolSearch", "search"),
+        ],
+    ),
+    (
+        "canvases",
+        &[
+            ("canvases", "definitions"),
+            ("openCanvases", "open"),
+            ("requestCanvasRenderer", "requestRenderer"),
+            ("canvasProvider", "provider"),
+        ],
+    ),
+    (
+        "extensions",
+        &[
+            ("requestExtensions", "enabled"),
+            ("extensionSdkPath", "sdkPath"),
+            ("extensionInfo", "identity"),
+        ],
+    ),
+    (
+        "agents",
+        &[
+            ("excludedBuiltinAgents", "excludedBuiltinAgents"),
+            ("customAgents", "definitions"),
+            ("customAgentsLocalOnly", "localDiscoveryOnly"),
+            ("defaultAgent", "default"),
+            ("agent", "selected"),
+        ],
+    ),
+    (
+        "mcp",
+        &[
+            ("mcpServers", "servers"),
+            ("authClientIdMetadataUrl", "authClientIdMetadataUrl"),
+            ("envValueMode", "envValueMode"),
+            ("requestMcpApps", "enableApps"),
+            ("disabledMcpServers", "disabledServers"),
+            ("mcpOAuthTokenStorage", "oauthTokenStorage"),
+        ],
+    ),
+    (
+        "state",
+        &[
+            ("embeddingCacheStorage", "embeddingCacheStorage"),
+            ("skipEmbeddingRetrieval", "skipEmbeddingRetrieval"),
+            ("enableSessionStore", "enableCrossSessionStore"),
+            ("infiniteSessions", "infiniteSessions"),
+            ("memory", "memory"),
+        ],
+    ),
+    (
+        "filesystem",
+        &[
+            ("enableFileChangeTracking", "trackFileChanges"),
+            ("additionalDirectories", "additionalDirectories"),
+        ],
+    ),
+    (
+        "instructions",
+        &[
+            ("organizationCustomInstructions", "organizationText"),
+            ("refreshCustomInstructions", "refreshCustomInstructions"),
+            ("enableOnDemandInstructionDiscovery", "onDemandDiscovery"),
+            ("instructionDirectories", "directories"),
+        ],
+    ),
+    (
+        "hooks",
+        &[
+            ("enableFileHooks", "enableRepositoryHooks"),
+            ("hooks", "hasHandlers"),
+        ],
+    ),
+    (
+        "git",
+        &[("enableHostGitOperations", "enableHostGitOperations")],
+    ),
+    (
+        "skills",
+        &[
+            ("enableSkills", "enabled"),
+            ("hasSkillProvider", "hasProvider"),
+            ("skillDirectories", "directories"),
+            ("disabledSkills", "disabledSkills"),
+        ],
+    ),
+    ("permissions", &[("requestPermission", "request")]),
+    (
+        "github",
+        &[
+            ("githubMcpToolConfig", "mcp"),
+            ("capi", "capi"),
+            ("enableSessionTelemetry", "telemetryEnabled"),
+            ("gitHubToken", "token"),
+            (
+                "gitHubTokenProviderRegistrationId",
+                "tokenProviderRegistrationId",
+            ),
+            ("enableManagedSettings", "fetchManagedSettings"),
+            ("enableGitHubTelemetryForwarding", "telemetryForwarding"),
+        ],
+    ),
+    ("plugins", &[("pluginDirectories", "directories")]),
+    ("execution", &[("sessionLimits", "limits")]),
+    (
+        "experiments",
+        &[
+            ("featureFlags", "flags"),
+            ("expAssignments", "assignments"),
+            ("isExperimentalMode", "enableExperimentalMode"),
+        ],
+    ),
+];
 /// Wire representation of a slash command (name + description only). The
 /// runtime executes the command; the SDK's `CommandHandler` callback is
 /// invoked from a separate dispatch path and never crosses the wire.
