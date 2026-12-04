@@ -294,7 +294,7 @@ async fn rejected_when_version_out_of_range() {
             err.kind(),
             github_copilot_sdk::ErrorKind::Protocol(
                 github_copilot_sdk::ProtocolErrorKind::VersionMismatch { server: actual, .. }
-            ) if actual == server
+            ) if *actual == server
         ));
         assert_eq!(version, None);
     }
