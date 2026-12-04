@@ -167,6 +167,8 @@ pub use subscription::{EventSubscription, LifecycleSubscription};
 
 /// Minimum protocol version this SDK can communicate with.
 const MIN_PROTOCOL_VERSION: u32 = 3;
+// Protocol v4 CLIs retain the legacy session RPCs used by this SDK.
+const MAX_PROTOCOL_VERSION: u32 = 4;
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[cfg(feature = "runtime")]
@@ -2720,7 +2722,7 @@ impl Client {
     /// # Result
     ///
     /// Returns an error if the negotiated `protocolVersion` is outside
-    /// `MIN_PROTOCOL_VERSION`..=[`SDK_PROTOCOL_VERSION`]. If the server
+    /// `MIN_PROTOCOL_VERSION`..=`MAX_PROTOCOL_VERSION`. If the server
     /// doesn't report a version, logs a warning and succeeds.
     pub async fn verify_protocol_version(&self) -> Result<()> {
         let handshake_start = Instant::now();
@@ -2741,11 +2743,11 @@ impl Client {
             None => {
                 warn!("CLI server did not report protocolVersion; skipping version check");
             }
-            Some(v) if !(MIN_PROTOCOL_VERSION..=SDK_PROTOCOL_VERSION).contains(&v) => {
+            Some(v) if !(MIN_PROTOCOL_VERSION..=MAX_PROTOCOL_VERSION).contains(&v) => {
                 return Err(ErrorKind::Protocol(ProtocolErrorKind::VersionMismatch {
                     server: v,
                     min: MIN_PROTOCOL_VERSION,
-                    max: SDK_PROTOCOL_VERSION,
+                    max: MAX_PROTOCOL_VERSION,
                 })
                 .into());
             }

@@ -62,6 +62,11 @@ Windows CLI extraction. Archive names use its fallible decoding API.
 Remove this patch after rebasing onto an upstream revision that uses `zip` 9
 or later.
 
+## 4. Copilot CLI protocol v4 compatibility
+
+The handshake accepts protocol v3 and v4. Stock v4 CLIs support the legacy
+session requests and callbacks used by this SDK, so both versions use the same
+session path. The SDK rejects versions outside this range.
 ## Dropped since the v1.0.6-preview.1 fork
 
 - Spawned `userInput.request` dispatch: upstream now dispatches every inbound

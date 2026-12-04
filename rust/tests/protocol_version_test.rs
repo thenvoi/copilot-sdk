@@ -286,15 +286,18 @@ async fn accepted_when_version_in_range() {
 
 #[tokio::test]
 async fn rejected_when_version_out_of_range() {
-    let (res, version) = verify_with_result(serde_json::json!({ "protocolVersion": 1 })).await;
-    let err = res.unwrap_err();
-    assert!(matches!(
-        err.kind(),
-        github_copilot_sdk::ErrorKind::Protocol(
-            github_copilot_sdk::ProtocolErrorKind::VersionMismatch { server: 1, .. }
-        )
-    ));
-    assert_eq!(version, None);
+    for server in [2, 5] {
+        let (res, version) =
+            verify_with_result(serde_json::json!({ "protocolVersion": server })).await;
+        let err = res.unwrap_err();
+        assert!(matches!(
+            err.kind(),
+            github_copilot_sdk::ErrorKind::Protocol(
+                github_copilot_sdk::ProtocolErrorKind::VersionMismatch { server: actual, .. }
+            ) if actual == server
+        ));
+        assert_eq!(version, None);
+    }
 }
 
 #[tokio::test]
@@ -308,7 +311,7 @@ async fn succeeds_when_version_missing() {
 /// CLIs do), the client uses it directly without falling back to `ping`.
 /// Validates the protocolVersion negotiated through the new RPC.
 #[tokio::test]
-async fn connect_handshake_supplies_protocol_version() {
+async fn connect_handshake_accepts_protocol_v4() {
     let (client_write, server_read) = duplex(8192);
     let (server_write, client_read) = duplex(8192);
     let client = Client::from_streams(client_read, client_write, std::env::temp_dir()).unwrap();
@@ -329,7 +332,7 @@ async fn connect_handshake_supplies_protocol_version() {
     let response = serde_json::json!({
         "jsonrpc": "2.0",
         "id": req["id"],
-        "result": { "ok": true, "protocolVersion": 3, "version": "test-1.0.0" },
+        "result": { "ok": true, "protocolVersion": 4, "version": "test-1.0.0" },
     });
     write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
 
@@ -338,7 +341,7 @@ async fn connect_handshake_supplies_protocol_version() {
         .unwrap()
         .unwrap();
     assert!(res.is_ok());
-    assert_eq!(client.protocol_version(), Some(3));
+    assert_eq!(client.protocol_version(), Some(4));
 }
 
 /// Positive coverage for token forwarding on the `connect` handshake. A
